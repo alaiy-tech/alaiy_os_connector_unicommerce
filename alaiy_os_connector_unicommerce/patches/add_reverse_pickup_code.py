@@ -18,16 +18,24 @@ from alaiy_os_connector_unicommerce.unicommerce.order.details import (
 )
 
 FIELD = "unicommerce_reverse_pickup_code"
+BATCH = 200
 RETURN_STATUSES = ("RETURN_EXPECTED", "RETURNED", "RETURN_ACKNOWLEDGED")
 
 
 def execute():
     create_custom_fields({"Sales Order": [d for d in custom_field_defs()["Sales Order"] if d["fieldname"] == FIELD]}, update=False)
     frappe.db.add_index("Sales Order", [FIELD])
-    frappe.db.sql(
+    names = frappe.db.sql_list(
         f"""
-        UPDATE `tabSales Order` SET `{DETAILS_SYNCED_FIELD}` = NULL
+        SELECT name FROM `tabSales Order`
         WHERE docstatus = 1 AND `{ORDER_SHIPMENT_STATUS_FIELD}` IN %(statuses)s
         """,
         {"statuses": RETURN_STATUSES},
     )
+    # Small committed batches so row locks are held briefly while the site is serving requests.
+    for start in range(0, len(names), BATCH):
+        frappe.db.sql(
+            f"UPDATE `tabSales Order` SET `{DETAILS_SYNCED_FIELD}` = NULL WHERE name IN %(names)s",
+            {"names": names[start : start + BATCH]},
+        )
+        frappe.db.commit()
