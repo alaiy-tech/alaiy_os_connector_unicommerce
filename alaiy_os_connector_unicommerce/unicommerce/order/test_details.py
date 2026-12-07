@@ -67,6 +67,12 @@ class TestDetails(unittest.TestCase):
         )
         self.assertEqual(order_values({"orderCategory": "B2C", "source": "FLIPKART"})["unicommerce_order_category"], "B2C")
 
+    def test_reverse_pickup_code_comes_from_returns_and_packages(self):
+        code = lambda o: order_values(o).get("unicommerce_reverse_pickup_code")
+        self.assertEqual(code({"returns": [{"type": "Customer Returned", "reversePickupCode": "RP1"}]}), "RP1")
+        self.assertEqual(code({"shippingPackages": [{"reversePickupCode": "RP2"}]}), "RP2")
+        self.assertIsNone(code({"returns": [{"type": "Courier Returned", "reversePickupCode": None}]}))
+
     def test_every_field_has_a_definition(self):
         defs = custom_field_defs()
         for doctype in ("Sales Order", "Sales Order Item", "Sales Invoice"):

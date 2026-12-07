@@ -66,6 +66,11 @@ def _item_details(item):
     return "; ".join(parts) or None
 
 
+def _reverse_pickup_codes(order):
+    rows = list(order.get("returns") or []) + list(order.get("shippingPackages") or [])
+    return _join(r.get("reversePickupCode") for r in rows if isinstance(r, dict))
+
+
 #: (fieldname, label, fieldtype, value from the sale order)
 ORDER_FIELDS = [
     ("unicommerce_customer_gstin", "Customer GSTIN", "Data", lambda o: o.get("customerGSTIN")),
@@ -87,6 +92,9 @@ ORDER_FIELDS = [
     ("unicommerce_on_hold", "On Hold", "Check",
      lambda o: int(any(i.get("onHold") for i in o.get("saleOrderItems") or []))),
     ("unicommerce_cancelled_lines", "Cancelled Lines and Reasons", "Small Text", _cancelled_lines),
+    # The reverse pickup raised for a customer return, on the sale order's returns and on its packages. Blank
+    # means no customer return was raised; a return shipment with this blank came back as an RTO.
+    ("unicommerce_reverse_pickup_code", "Reverse Pickup Code", "Data", _reverse_pickup_codes),
     # Set whenever the full payload has been applied; the background fill picks orders where it is empty.
     (DETAILS_SYNCED_FIELD, "Details Synced At", "Datetime", lambda o: now_datetime()),
 ]
