@@ -182,7 +182,7 @@ def fill_missing_order_details():
               AND `{DETAILS_SYNCED_FIELD}` < %(day_ago)s
             )
           )
-        ORDER BY (`{DETAILS_ATTEMPTED_FIELD}` IS NULL) DESC, creation DESC
+        ORDER BY (`{ORDER_SHIPMENT_STATUS_FIELD}` IN %(returning)s) DESC, (`{DETAILS_ATTEMPTED_FIELD}` IS NULL) DESC, creation DESC
         LIMIT %(batch)s
         """,
         # Computed here, in the same clock frappe stamps the fields with, not with SQL NOW() (the
