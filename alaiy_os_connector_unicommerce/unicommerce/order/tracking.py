@@ -130,7 +130,10 @@ def refresh_tracking_from_packages(packages, client):
 
 #: Orders one hourly run fetches in full. Newest first, so recent orders are
 #: complete first and older history fills in over the following days.
-MISSING_DETAILS_BATCH = 50
+MISSING_DETAILS_BATCH = 150
+
+#: Shipment statuses of a return that has not finished.
+_RETURNING_STATUSES = ("RETURN_EXPECTED", "RETURN_ACKNOWLEDGED")
 
 _SHIPPED_STATUSES = (
     "DISPATCHED", "SHIPPED", "DELIVERED", "RETURN_EXPECTED", "RETURNED", "RETURN_ACKNOWLEDGED",
@@ -172,13 +175,19 @@ def fill_missing_order_details():
               AND `{ORDER_SHIPMENT_STATUS_FIELD}` IN %(shipped)s
               AND `{DETAILS_SYNCED_FIELD}` < %(day_ago)s
             )
+            -- A return in progress: its courier and shipment status move after dispatch, and nothing else
+            -- refreshes an order past that point, so it is read again once a day until it settles.
+            OR (
+              `{ORDER_SHIPMENT_STATUS_FIELD}` IN %(returning)s
+              AND `{DETAILS_SYNCED_FIELD}` < %(day_ago)s
+            )
           )
         ORDER BY (`{DETAILS_ATTEMPTED_FIELD}` IS NULL) DESC, creation DESC
         LIMIT %(batch)s
         """,
         # Computed here, in the same clock frappe stamps the fields with, not with SQL NOW() (the
         # database server's own time zone).
-        {"shipped": _SHIPPED_STATUSES, "batch": MISSING_DETAILS_BATCH, "day_ago": add_to_date(now_datetime(), days=-1)},
+        {"shipped": _SHIPPED_STATUSES, "returning": _RETURNING_STATUSES, "batch": MISSING_DETAILS_BATCH, "day_ago": add_to_date(now_datetime(), days=-1)},
         as_dict=True,
     )
     if not rows:

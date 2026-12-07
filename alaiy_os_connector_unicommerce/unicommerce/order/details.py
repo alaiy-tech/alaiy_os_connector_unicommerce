@@ -67,7 +67,9 @@ def _item_details(item):
 
 
 def _reverse_pickup_codes(order):
-    rows = list(order.get("returns") or []) + list(order.get("shippingPackages") or [])
+    # A customer return's pickup code sits on the sale order item; the returns and packages can carry it too.
+    rows = (list(order.get("saleOrderItems") or []) + list(order.get("returns") or [])
+            + list(order.get("shippingPackages") or []))
     return _join(r.get("reversePickupCode") for r in rows if isinstance(r, dict))
 
 
