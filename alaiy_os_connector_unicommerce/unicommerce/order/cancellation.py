@@ -18,6 +18,7 @@ from alaiy_os_connector_unicommerce.unicommerce.constants import (
     RETURN_TYPE_FIELD, ITEM_RETURN_REASON_FIELD, ITEM_RETURN_QC_FIELD,
     SHIPPING_PACKAGE_CODE_FIELD, SHIPPING_PROVIDER_CODE, TRACKING_CODE_FIELD,
 )
+from alaiy_os_connector_unicommerce.unicommerce.log import KNOWN_STATE_WINDOW_SECONDS, log_once
 
 
 def _ensure_return_details(invoice_name, client, package_code=None, reverse_pickup_code=None,
@@ -420,10 +421,13 @@ def create_rto_return(package_info, client):
         # invoice generation was skipped/delayed) -- nothing to attach a
         # credit note to. Log rather than silently drop: this return is
         # otherwise invisible until someone backfills the missing invoice.
-        frappe.log_error(
+        # The sweep re-finds the same package on every run, so log it once.
+        log_once(
             title="Unicommerce: RTO package has no local Sales Invoice",
             message=f"Shipping package {package_code} is returning to origin but no Sales Invoice "
                     f"carries this shipping package code -- its order was likely never invoiced.",
+            key=f"rto-no-invoice:{package_code}",
+            window=KNOWN_STATE_WINDOW_SECONDS,
         )
         return
 
@@ -526,11 +530,14 @@ def create_cir_credit_note(so_data, return_data, client=None):
     if not invoice_name:
         # Same shape as create_rto_return's missing-invoice check -- a
         # customer return on an order that was never invoiced locally has
-        # nothing to attach a credit note to.
-        frappe.log_error(
+        # nothing to attach a credit note to. The sweep re-finds the same order
+        # on every run, so log it once.
+        log_once(
             title="Unicommerce: customer return has no local Sales Invoice",
             message=f"Order {so_data['code']} has a Customer Returned return but no non-return "
                     f"Sales Invoice exists locally -- it was likely never invoiced.",
+            key=f"return-no-invoice:{so_data['code']}",
+            window=KNOWN_STATE_WINDOW_SECONDS,
         )
         return
     si = frappe.get_doc("Sales Invoice", invoice_name)
@@ -686,11 +693,14 @@ def create_cir_credit_note(so_data, return_data, client=None):
     if not invoice_name:
         # Same shape as create_rto_return's missing-invoice check -- a
         # customer return on an order that was never invoiced locally has
-        # nothing to attach a credit note to.
-        frappe.log_error(
+        # nothing to attach a credit note to. The sweep re-finds the same order
+        # on every run, so log it once.
+        log_once(
             title="Unicommerce: customer return has no local Sales Invoice",
             message=f"Order {so_data['code']} has a Customer Returned return but no non-return "
                     f"Sales Invoice exists locally -- it was likely never invoiced.",
+            key=f"return-no-invoice:{so_data['code']}",
+            window=KNOWN_STATE_WINDOW_SECONDS,
         )
         return
     si = frappe.get_doc("Sales Invoice", invoice_name)
