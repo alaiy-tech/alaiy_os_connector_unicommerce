@@ -21,6 +21,11 @@ import frappe
 #: How long an identical error stays suppressed after it has been logged.
 DEFAULT_WINDOW_SECONDS = 60 * 60
 
+#: For a standing condition that a sweep re-finds on every run (a return whose
+#: order was never invoiced locally): once a week per record is enough to keep
+#: it visible without burying every other error.
+KNOWN_STATE_WINDOW_SECONDS = 7 * 24 * 60 * 60
+
 
 def log_once(title: str, message: str, key: str | None = None, window: int = DEFAULT_WINDOW_SECONDS) -> bool:
     """`frappe.log_error`, but not again for the same `key` within `window`
